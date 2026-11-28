@@ -16,6 +16,20 @@ three.js 单场景工具：实体主体 + 监控摄像头 + 悬浮监视器，�
 - **压缩**：导入模型 >1.2MB 自动 weld + 顶点聚类抽面 + 贴图降到 512 + 重打包，结果存 IndexedDB。
 - **导出**：悬浮窗画面 → 640×360 代理画布 → MediaRecorder，含遮幅黑边。
 
+## 代码控制（给 AI 用）
+
+页面全局 `SCENE`，所有操作都是 JSON 命令，`SCENE.help()` 返回机器可读清单：
+
+```js
+await SCENE.run([
+  { op: 'env.set', args: { name: 'desert' } },
+  { op: 'crowd.spawn', args: { n: 6, mode: 'varied' } },
+  { op: 'timeline.key', args: { track: 'role:c0' } },
+]);
+```
+
+面板底部「代码控制」可直接粘贴 JSON 或 JS 表达式执行。完整命令表见 `docs/API-代码控制.md`。
+
 ## 事件图
 
 ```
@@ -40,6 +54,7 @@ build.py            esbuild 合并 + 模型/样式/缩略图内联 → dist/3d-s
 server.py           本地服务 + /api/log + 页面日志落盘
 models.json         内置模型清单（本地 path 或 CDN 直链 + kind）
 src/main.js         装配、UI 事件、主循环、时间线 capture/apply、自适应 DPR
+src/api.js          代码控制层（SCENE.run / call / help / preset）
 src/timeline.js     轨道定义、关键帧求值（标量/向量/Hermite/最短弧/离散）、角色轨动态注册
 src/crowd.js        群演克隆、选中圆环、动作模式、capture/apply/nudge
 src/cctv.js         监控摄像头（底座 XYZ、视轴、读回渲染目标）

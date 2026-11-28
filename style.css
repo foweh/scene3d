@@ -339,3 +339,15 @@ details.light-sec.sel{background:rgba(255,154,127,.08);box-shadow:inset 0 0 0 1p
 .lib-card em { font-style: normal; font-size: 10px; color: #8fa2b3; }
 .lib-card.owned { border-color: rgba(150,230,180,.45); }
 .lib-card.owned em { color: #9be7c4; }
+
+#code-in {
+  width: 100%; box-sizing: border-box; min-height: 76px; resize: vertical;
+  background: rgba(10,14,20,.65); color: #cfe3ff; border: 1px solid rgba(120,170,255,.28);
+  border-radius: 9px; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; padding: 8px; outline: none;
+}
+#code-in:focus { border-color: rgba(120,190,255,.6); }
+#code-out {
+  margin: 8px 0 0; max-height: 150px; overflow: auto; white-space: pre-wrap; word-break: break-all;
+  font: 11px/1.5 ui-monospace, Menlo, Consolas, monospace; color: #9fc3e8;
+}
+#code-out.err { color: #ff9c8a; }

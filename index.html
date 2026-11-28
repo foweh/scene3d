@@ -172,6 +172,18 @@
       <div class="mini" id="rec-tip">未录制</div>
     </details>
 
+    <details class="sec fold last" open>
+      <summary class="st">代码控制（给 AI 用）</summary>
+      <div class="mini">粘贴 JSON 命令或 JS 片段，回车执行。API 说明见 SCENE.help()。</div>
+      <textarea id="code-in" spellcheck="false" placeholder='SCENE.run([{op:"env.set",args:{name:"desert"}},{op:"crowd.spawn",args:{n:6}}])'></textarea>
+      <div class="chips">
+        <button class="chip" id="code-run">运行</button>
+        <button class="chip" id="code-help">API 清单</button>
+        <button class="chip" id="code-clear">清空输出</button>
+      </div>
+      <pre id="code-out"></pre>
+    </details>
+
   </div>
 </div>
 

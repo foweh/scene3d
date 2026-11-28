@@ -18,6 +18,7 @@ import { compressGlb, blobFromBuffer, saveModel, loadModel } from './compress.js
 import { CATALOG } from './catalog.js';
 import { THUMBS } from './thumbs.js';
 import { createRecorder } from './record.js';
+import { createAPI } from './api.js';
 
 initLog();
 bindCrash();
@@ -931,10 +932,112 @@ btnRec.addEventListener('click', () => {
   tick();
 });
 
+// ---------- 代码控制层（SCENE） ----------
+function getCamState() {
+  return {
+    az: +THREE.MathUtils.radToDeg(rig.st.az).toFixed(2),
+    h: +rig.st.h.toFixed(3), r: +rig.st.r.toFixed(3),
+    focal: rig.st.focal, fstop: rig.st.fstop,
+    mode: rig.st.free ? 'free' : 'orbit', follow: !!rig.st.follow,
+  };
+}
+function setCamMode(m) {
+  const free = m === 'free';
+  document.querySelectorAll('.cam-chip').forEach((x) => x.classList.toggle('on', (x.dataset.cam === 'free') === free));
+  rig.setFree(free);
+  return getCamState();
+}
+function setFollow(v) {
+  if (cFollow) cFollow.checked = !!v;
+  rig.setFollow(!!v);
+  rig.applyPolar();
+  return getCamState();
+}
+function setBars(ratio, on) {
+  if (ratio && barRatio) {
+    const opt = Array.from(barRatio.options).find((o) => o.value === String(ratio));
+    if (opt) barRatio.value = opt.value;
+  }
+  const sw = document.getElementById('sw-bar');
+  if (on !== undefined && sw) sw.checked = !!on;
+  syncBars();
+  return { on: sw ? sw.checked : false, ratio: barRatio ? barRatio.value : '2.39' };
+}
+function getBars() {
+  const sw = document.getElementById('sw-bar');
+  return { on: sw ? sw.checked : false, ratio: barRatio ? barRatio.value : '2.39' };
+}
+function syncSwitch(id, v) { const el = document.getElementById('sw-' + id); if (el) el.checked = !!v; }
+function orbit(seconds = 4, dir = 1) {
+  const a0 = rig.st.az, dur = Math.max(0.5, seconds) * 1000, t0 = performance.now();
+  const step = () => {
+    const k = Math.min(1, (performance.now() - t0) / dur);
+    rig.st.az = a0 + dir * Math.PI * 2 * (k * k * (3 - 2 * k));
+    rig.applyPolar();
+    if (k < 1) requestAnimationFrame(step);
+  };
+  rig.setFree(false);
+  requestAnimationFrame(step);
+  log('镜头环绕 ' + seconds + 's', 'op');
+  return { seconds, dir };
+}
+
+const SCENE = createAPI({
+  core, sky, props, poses, crowd, audio, tl, subjects, recorder, syncBars,
+  applyEnvironment, applySky, applyAction,
+  getEnv: () => envName, getAction: () => currentAction,
+  goShot, saveShot, shots: () => shots.map((s) => (s ? { az: +s.az.toFixed(3), h: +s.h.toFixed(3), r: +s.r.toFixed(3), focal: s.focal, fstop: s.fstop } : null)), log,
+  cctv: rig, getCamMode: () => (rig.st.free ? 'free' : 'orbit'), camState: getCamState,
+  setCamMode, setFollow, orbit, setBars, getBars, syncSwitch, rig,
+  wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+});
+window.SCENE = SCENE;
+
+// 面板里的代码输入框：JSON 命令数组或任意 JS 表达式
+const codeIn = document.getElementById('code-in');
+const codeOut = document.getElementById('code-out');
+function showOut(v, err) {
+  if (!codeOut) return;
+  codeOut.classList.toggle('err', !!err);
+  let text;
+  if (v === undefined) text = '执行完成（没有返回值；要结果就写成表达式或用 SCENE.run([...])）';
+  else { try { text = typeof v === 'string' ? v : JSON.stringify(v, null, 1); } catch (e) { text = String(v); } }
+  codeOut.textContent = text && text.length > 4000 ? text.slice(0, 4000) + ' …' : text;
+}
+async function runCode() {
+  const src = (codeIn && codeIn.value || '').trim();
+  if (!src) return showOut('先写点命令', true);
+  let v;
+  try {
+    let parsed = null;
+    try { parsed = JSON.parse(src); } catch (e) { parsed = null; }
+    if (parsed && (Array.isArray(parsed) || parsed.op)) {
+      v = SCENE.run(parsed);
+    } else {
+      const made = new Function('SCENE', '"use strict"; return (async () => { ' + src + '\n})();');
+      v = await made(SCENE);
+      if (v === undefined) {
+        // 没写 return 的表达式再兜一次：1+1 / SCENE.call(...) 这种直接返回结果
+        try { v = await (new Function('SCENE', 'return (' + src + ')')(SCENE)); } catch (e) { /* 语句块就算了 */ }
+      }
+    }
+    showOut(v);
+    log('代码执行 · ' + src.slice(0, 60), 'op');
+  } catch (err) {
+    showOut(String(err && err.message || err), true);
+    log('代码出错：' + String(err && err.message || err), 'error');
+  }
+  return v;
+}
+document.getElementById('code-run')?.addEventListener('click', runCode);
+document.getElementById('code-help')?.addEventListener('click', () => showOut(SCENE.help()));
+document.getElementById('code-clear')?.addEventListener('click', () => { if (codeOut) codeOut.textContent = ''; });
+window.runSceneCode = runCode;
+
 // ---------- 主循环 ----------
 if (perf.enabled) {
   // 调试钩子：perf 模式下暴露核心对象，便于外部脚本做 A/B
-  window.__scene = { crowd, shots, goShot, saveShot, syncBars, renderer: core.renderer, scene: core.scene, mainCamera: core.mainCamera, rig, core, feed, sky, tl, props, collide, poses, audio, subjects, envNow: () => envName, selRing: { subj: subjRing, cam: camRing } };
+  window.__scene = { SCENE, crowd, shots, goShot, saveShot, syncBars, renderer: core.renderer, scene: core.scene, mainCamera: core.mainCamera, rig, core, feed, sky, tl, props, collide, poses, audio, subjects, envNow: () => envName, selRing: { subj: subjRing, cam: camRing } };
 }
 
 const clock = new THREE.Clock();
