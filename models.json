@@ -1,0 +1,45 @@
+[
+  {
+    "key": "astronaut",
+    "label": "宇航员",
+    "local": "astronaut.glb",
+    "kind": "human"
+  },
+  {
+    "key": "soldier",
+    "label": "士兵",
+    "local": "soldier.glb",
+    "kind": "human"
+  },
+  {
+    "key": "robot",
+    "label": "机器人",
+    "local": "robot.glb",
+    "kind": "human"
+  },
+  {
+    "key": "mine1",
+    "label": "我的模型",
+    "url": "https://aka.doubaocdn.com/s/UkAWNEKW5h",
+    "bytes": 453946,
+    "kind": "human"
+  },
+  {
+    "key": "horse",
+    "label": "马",
+    "kind": "animal",
+    "url": "https://aka.doubaocdn.com/s/xWqRb3Oplw"
+  },
+  {
+    "key": "parrot",
+    "label": "鹦鹉",
+    "kind": "animal",
+    "url": "https://aka.doubaocdn.com/s/DkYesGEPRY"
+  },
+  {
+    "key": "flamingo",
+    "label": "火烈鸟",
+    "kind": "animal",
+    "url": "https://aka.doubaocdn.com/s/SzbJAoJgOI"
+  }
+]

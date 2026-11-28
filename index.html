@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>3D 场景 · 实体 / 镜头 / 悬浮窗</title>
+<link rel="stylesheet" href="./style.css" />
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/addons/" } }
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="loading">加载实体…</div>
+
+<div id="monitor">
+  <div class="mhead"><span class="dot"></span>CAM-01<span class="mm">24mm</span><span class="grip">拖动</span></div>
+  <div class="feedwrap">
+    <canvas id="feed"></canvas>
+    <div id="bars"><i class="bar top"></i><i class="bar bot"></i><span id="bar-tag">2.39:1</span></div>
+  </div>
+</div>
+
+<div id="crash"></div>
+
+<div id="panel">
+  <div class="ph" id="panel-toggle"><span class="pdot"></span>控制面板<span class="chev" id="chev">▾</span></div>
+  <div class="pb" id="panel-body">
+
+    <div class="sec">
+      <div class="st">环境</div>
+      <div class="chips envs">
+        <button class="chip env-chip on" data-env="space">深空</button>
+        <button class="chip env-chip" data-env="server">机房</button>
+        <button class="chip env-chip" data-env="corridor">走廊</button>
+        <button class="chip env-chip" data-env="desert">沙漠</button>
+        <button class="chip env-chip" data-env="snow">雪原</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="st">主体 <span class="tag" id="subj-cur">宇航员</span></div>
+      <div class="chips subjs" id="subj-row">
+        <button class="chip import-chip" id="btn-import">＋ 导入模型</button>
+        <input type="file" id="file-input" accept=".glb,.gltf,model/gltf-binary" multiple hidden />
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="st">镜头</div>
+      <div class="chips keep">
+        <button class="chip cam-chip on" data-cam="free">自由</button>
+        <button class="chip cam-chip" data-cam="orbit">环绕</button>
+        <label class="tg"><input id="follow" type="checkbox" checked /> 跟随主体</label>
+      </div>
+      <label class="sl">焦距 <b id="focal-v">24mm</b><input id="focal" type="range" min="12" max="85" step="1" value="24" /></label>
+      <label class="sl">光圈 <b id="fstop-v">f/2.0</b><input id="fstop" type="range" min="1.4" max="16" step="0.1" value="2" /></label>
+      <label class="sl">俯仰 <b id="pitch-v">0°</b><input id="pitch" type="range" min="-35" max="35" step="1" value="0" /></label>
+      <div class="st sub">底座位置（贴地）</div>
+      <label class="sl">左右 X <b id="bx-v">0.0</b><input id="bx" type="range" min="-9" max="9" step="0.05" value="-2.1" /></label>
+      <label class="sl">前后 Z <b id="bz-v">0.0</b><input id="bz" type="range" min="-9" max="9" step="0.05" value="2.0" /></label>
+      <label class="sl">云台高度 <b id="by-v">1.9m</b><input id="by" type="range" min="0.35" max="4.2" step="0.05" value="1.95" /></label>
+      <div class="mini">底座固定 y=0，杆子跟着高度伸缩，不会离地</div>
+    </div>
+
+    <div class="sec">
+      <div class="st">时间线 <span class="tag" id="key-count">0</span></div>
+      <div class="tools">
+        <button id="btn-key">给选中轨道打帧</button>
+        <button id="btn-play">播放</button>
+        <button id="btn-clear" class="ghost">清空</button>
+      </div>
+    </div>
+
+    <details class="sec fold light-sec" open>
+      <summary class="st">天空 / 打光</summary>
+      <div class="chips">
+        <button class="chip sky-chip" data-sky="noon">正午</button>
+        <button class="chip sky-chip" data-sky="sunset">日落</button>
+        <button class="chip sky-chip" data-sky="night">夜晚</button>
+        <button class="chip sky-chip" data-sky="overcast">阴天</button>
+        <button class="chip sky-chip on" data-sky="space">深空</button>
+      </div>
+      <label class="sl">主光 <b id="keyI-v">100%</b><input id="keyI" type="range" min="0.3" max="2.2" step="0.05" value="1" /></label>
+      <label class="sl">环境光 <b id="hemiI-v">100%</b><input id="hemiI" type="range" min="0.2" max="2" step="0.05" value="1" /></label>
+      <label class="sl">打光方位 <b id="keyAz-v">42°</b><input id="keyAz" type="range" min="0" max="360" step="2" value="42" /></label>
+      <label class="sl">打光高度 <b id="keyEl-v">48°</b><input id="keyEl" type="range" min="5" max="85" step="1" value="48" /></label>
+    </details>
+
+    <details class="sec fold" open>
+      <summary class="st">道具</summary>
+      <div class="chips">
+        <label class="tg"><input id="sw-furn" type="checkbox" checked /> 家具</label>
+        <label class="tg"><input id="sw-tree" type="checkbox" checked /> 树</label>
+        <label class="tg"><input id="sw-collide" type="checkbox" checked /> 碰撞防穿模</label>
+      </div>
+      <div class="mini" id="collide-tip">碰撞体 0 · 贴上去会被推开并回一声</div>
+    </details>
+
+    <details class="sec fold" open>
+      <summary class="st">声音 / 动作</summary>
+      <div class="chips">
+        <label class="tg"><input id="sw-audio" type="checkbox" /> 立体声音效</label>
+      </div>
+      <div class="chips" id="pose-list"></div>
+      <div class="mini" id="bone-tip">骨骼：未检测</div>
+      <div class="chips" id="obj-anim">
+        <button class="chip obj-chip on" data-obj="none">道具静止</button>
+        <button class="chip obj-chip" data-obj="sway">树摇摆</button>
+        <button class="chip obj-chip" data-obj="bob">家具轻晃</button>
+        <button class="chip obj-chip" data-obj="spin">树林旋转</button>
+      </div>
+    </details>
+
+    <details class="sec fold" open>
+      <summary class="st">在线模型库</summary>
+      <div class="chips" id="lib-list"></div>
+      <div class="mini" id="lib-tip">点名字就下载 → 网页内压缩 → 存到本地库；刷新后还在，点开即用。资源来自 Khronos glTF-Sample-Assets（CC-BY 4.0）。</div>
+    </details>
+
+    <details class="sec fold" open>
+      <summary class="st">机位 / 遮幅</summary>
+      <div class="chips">
+        <button class="chip shot-save" data-shot="A">存到 A</button>
+        <button class="chip shot-save" data-shot="B">存到 B</button>
+        <button class="chip shot-save" data-shot="C">存到 C</button>
+      </div>
+      <div class="chips">
+        <button class="chip shot-go on" data-go="A">切 A</button>
+        <button class="chip shot-go" data-go="B">切 B</button>
+        <button class="chip shot-go" data-go="C">切 C</button>
+      </div>
+      <div class="chips">
+        <label class="tg"><input id="sw-bar" type="checkbox" checked /> 电影遮幅</label>
+        <select id="bar-ratio" class="chip" style="padding:4px 6px">
+          <option value="2.39">2.39:1</option>
+          <option value="2.00">2.00:1</option>
+          <option value="1.85">1.85:1</option>
+          <option value="16:9">16:9</option>
+        </select>
+      </div>
+      <div class="mini" id="shot-tip">机位 A/B/C 各自存一套：机位坐标、朝向、焦距、光圈。切机位可直接拍；也可以把切换打进时间线。</div>
+    </details>
+
+    <details class="sec fold" open>
+      <summary class="st">群演 / 复制</summary>
+      <div class="chips">
+        <label class="mini" style="align-self:center">人数</label>
+        <input id="crowd-n" type="range" min="1" max="12" step="1" value="6" style="width:96px" />
+        <b id="crowd-num" class="mini">6</b>
+        <button class="chip" id="crowd-go">生成群演</button>
+        <button class="chip" id="crowd-clear">清空</button>
+      </div>
+      <div class="chips">
+        <button class="chip crowd-mode on" data-mode="varied">各异（默认）</button>
+        <button class="chip crowd-mode" data-mode="same">统一</button>
+      </div>
+      <div class="chips" id="role-actions"></div>
+      <div class="chips">
+        <button class="chip" id="role-left">← 挪</button><button class="chip" id="role-right">挪 →</button>
+        <button class="chip" id="role-forward">向镜头</button><button class="chip" id="role-back">远离镜头</button>
+      </div>
+      <div class="mini" id="crowd-tip">人物默认各不相同：模型轮换、姿态相位随机、站位/朝向微差；统一 = 同一模型同一姿态排排站。物体复制走同一份几何，不重复占显存。</div>
+    </details>
+
+    <details class="sec fold last" open>
+      <summary class="st">导出 / 压缩</summary>
+      <div class="chips">
+        <button class="chip" id="btn-rec">录悬浮窗</button>
+        <label class="tg"><input id="sw-auto" type="checkbox" checked /> 导入自动压缩</label>
+      </div>
+      <div class="mini" id="rec-tip">未录制</div>
+    </details>
+
+  </div>
+</div>
+
+<div id="timeline">
+  <div class="tl-head">
+    <span class="tl-title">时间线</span>
+    <span class="tl-time" id="tl-time">0.00s / 6s</span>
+    <button id="tl-add">打帧</button>
+    <button id="tl-play">播放</button>
+    <button id="tl-clear" class="ghost">清空</button>
+  </div>
+  <div class="tl-ruler"></div>
+  <div class="tl-body"></div>
+</div>
+
+<div id="hint">自由模式：拖摄像头在地面上挪 · 滚轮前后 · Alt/右键 上下 · 拖主体可摆位</div>
+
+<div class="logbox">
+  <div class="lhead"><span>运行日志</span><button id="btn-log">下载日志</button></div>
+  <div id="log"></div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

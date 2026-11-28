@@ -1,0 +1,10 @@
+model_raw/
+_build/
+dist/
+3d-scene.html
+*.png
+perf.json
+logs/
+hy_cookie.txt
+*.tmp
+.DS_Store

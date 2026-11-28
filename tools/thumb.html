@@ -1,0 +1,34 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#12161c}</style>
+<script type="importmap">{"imports":{"three":"/lib/three.module.js","three/addons/":"/lib/addons/"}}</script></head>
+<body><script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const W=180,H=180;
+const r=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});
+r.setSize(W,H); r.setPixelRatio(1); r.outputColorSpace=THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
+const s=new THREE.Scene(); s.background=new THREE.Color(0x1b2027);
+const cam=new THREE.PerspectiveCamera(38,W/H,0.01,100);
+s.add(new THREE.HemisphereLight(0xdfefff,0x2a3038,2.4));
+const d=new THREE.DirectionalLight(0xffffff,2.2); d.position.set(2,4,3); s.add(d);
+const fill=new THREE.DirectionalLight(0x88aaff,0.8); fill.position.set(-3,1,-2); s.add(fill);
+window.__thumb = async (url) => {
+  const gltf = await new GLTFLoader().loadAsync(url);
+  const root = gltf.scene;
+  root.traverse(o=>{ if(o.isMesh){ o.frustumCulled=false; } });
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root); const size=new THREE.Vector3(); box.getSize(size); const c=new THREE.Vector3(); box.getCenter(c);
+  const m=Math.max(size.x,size.y,size.z)||1;
+  root.scale.setScalar(1.6/m);
+  root.updateMatrixWorld(true);
+  const b2 = new THREE.Box3().setFromObject(root); const c2=new THREE.Vector3(); b2.getCenter(c2);
+  root.position.sub(c2);
+  s.add(root);
+  const dist = 2.15;
+  cam.position.set(dist*0.72, dist*0.5, dist*0.72); cam.lookAt(0,0,0);
+  r.render(s,cam);
+  const data = r.domElement.toDataURL('image/jpeg', 0.82);
+  s.remove(root);
+  return data;
+};
+window.__ready = true;
+</script></body></html>
